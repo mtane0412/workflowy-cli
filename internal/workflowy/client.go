@@ -6,12 +6,14 @@ package workflowy
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"slices"
 )
 
@@ -81,7 +83,36 @@ func (c *Client) Send(ctx context.Context, req Request) (json.RawMessage, error)
 	if !json.Valid(respBody) {
 		return nil, fmt.Errorf("WorkFlowy API のレスポンスが JSON ではありません (status=%d)", resp.StatusCode)
 	}
-	return respBody, nil
+	return readableJSON(respBody)
+}
+
+// jsonStringPattern は JSON の文字列リテラルです。JSON では、引用符は文字列の外に現れません。
+var jsonStringPattern = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+
+// readableJSON は、\uXXXX にエスケープされた日本語などを元の文字に戻します。
+// API は日本語をエスケープして返すため、そのままでは削除の確認などで対象の名前を読めません。
+// 項目の順序や数値の表記を変えないよう、文字列だけを書き直します。raw は正しい JSON である必要があります。
+func readableJSON(raw []byte) (json.RawMessage, error) {
+	var firstErr error
+	out := jsonStringPattern.ReplaceAllFunc(raw, func(literal []byte) []byte {
+		if !bytes.Contains(literal, []byte(`\u`)) {
+			return literal
+		}
+		var s string
+		err := json.Unmarshal(literal, &s)
+		if err == nil {
+			var encoded []byte
+			if encoded, err = marshalNoEscape(s); err == nil {
+				return encoded
+			}
+		}
+		firstErr = cmp.Or(firstErr, err)
+		return literal
+	})
+	if firstErr != nil {
+		return nil, fmt.Errorf("レスポンスの文字列の変換に失敗しました: %w", firstErr)
+	}
+	return out, nil
 }
 
 // GetNode はノードを1件取得します。id には完全な ID・短縮 ID・カレンダーのキー（today など）を指定できます。

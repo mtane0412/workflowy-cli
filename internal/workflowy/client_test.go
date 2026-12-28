@@ -172,3 +172,18 @@ func TestGetNode_IDをパスとしてエスケープする(t *testing.T) {
 		t.Errorf("ID = %q", node.ID)
 	}
 }
+
+// 実際の API は、日本語を \uXXXX の形にエスケープして返す
+func TestSend_エスケープされた日本語を読める形に戻す(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"z":"\u5b9f\u6a5f <b>\"\\u5b9f\"</b> & \ud83d\ude00\n","a":1.50}`)
+	})
+	raw, err := client.Send(context.Background(), ListTargetsRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 項目の順序・数値の表記・必要なエスケープは変えない
+	if want := `{"z":"実機 <b>\"\\u5b9f\"</b> & 😀\n","a":1.50}`; string(raw) != want {
+		t.Errorf("レスポンス = %s, want %s", raw, want)
+	}
+}
