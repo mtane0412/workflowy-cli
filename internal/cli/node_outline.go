@@ -22,7 +22,7 @@ const (
 	formatText = "text"
 	// shortIDLength は、WorkFlowy の URL に使われる短縮 ID（完全な ID の末尾）の長さです。
 	shortIDLength = 12
-	fileHelp      = "API を呼ばずに、保存した node export の出力を使う（- で標準入力）"
+	fileHelp      = "全ノードを API から取得せず、保存した node export の出力を使う（- で標準入力）。inbox などの起点を調べるときだけ API を使う"
 )
 
 // treeNode は node tree の JSON 出力の1ノードです。全体を見渡せるよう、日時などは省きます。
@@ -133,7 +133,7 @@ func (a *App) newNodeSearchCmd(flags *globalFlags) *cobra.Command {
 func (a *App) loadOutline(ctx context.Context, file, ref string) (*workflowy.Outline, string, error) {
 	// ターゲットの解決に失敗したときに1分に1回の取得を無駄にしないよう、先に起点を調べる
 	rootID, isNodeRef := workflowy.ParseNodeRef(ref)
-	if ref != "" && !isNodeRef {
+	if ref != "" && ref != workflowy.RootTarget && !isNodeRef {
 		var err error
 		if rootID, err = a.resolveTarget(ctx, ref); err != nil {
 			return nil, "", err
@@ -186,14 +186,22 @@ func (a *App) readExport(ctx context.Context, file string) ([]byte, error) {
 	}
 }
 
-// resolveTarget は inbox・today・ショートカットなどが指すノードの完全な ID を返します。None（最上位）なら空文字列です。
+// resolveTarget は inbox・today・ショートカットなどが指すノードの完全な ID を返します。
 //
+// 日付のキーは取得の API で調べます。
 // inbox とショートカットは取得の API の対象外で、公式ドキュメントで受け付けるとされるのは一覧の parent_id です。
 // そのため、直下のノードの parent_id から起点の ID を得ます。子が無い場合は ID が分からないため、エラーにします。
 func (a *App) resolveTarget(ctx context.Context, target string) (string, error) {
 	client, err := a.newClient()
 	if err != nil {
 		return "", err
+	}
+	if workflowy.IsCalendarKey(target) {
+		node, err := client.GetNode(ctx, target)
+		if err != nil {
+			return "", err
+		}
+		return node.ID, nil
 	}
 	children, err := client.ListNodes(ctx, target)
 	if err != nil {
@@ -203,7 +211,7 @@ func (a *App) resolveTarget(ctx context.Context, target string) (string, error) 
 		return "", fmt.Errorf("%q の下にノードがありません", target)
 	}
 	if children[0].ParentID == nil {
-		return "", nil
+		return "", fmt.Errorf("%q が指すノードの ID を特定できません", target)
 	}
 	return *children[0].ParentID, nil
 }

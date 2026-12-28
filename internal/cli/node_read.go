@@ -58,7 +58,7 @@ func (a *App) newNodeExportCmd(flags *globalFlags) *cobra.Command {
 		Use:   "export",
 		Short: "全ノードを平坦な一覧で出力します（API の制限で1分に1回まで）",
 		Long: "全ノードを平坦な一覧で出力します。API の制限で1分に1回しか実行できません。\n" +
-			"保存したファイルを node tree・node search の --file に渡すと、API を呼ばずに何度でも表示・検索できます。",
+			"保存したファイルを node tree・node search の --file に渡すと、この制限を受けずに何度でも表示・検索できます。",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.sendRead(cmd, flags, workflowy.ExportNodesRequest())

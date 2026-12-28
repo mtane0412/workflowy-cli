@@ -85,6 +85,12 @@ var (
 	nodeURLPattern = regexp.MustCompile(`^https://(?:[a-z0-9-]+\.)?workflowy\.com/#/([0-9a-f]{12})(?:[?/].*)?$`)
 )
 
+// calendarKeyPattern は、公式ドキュメントで取得の API が受け付けるとされる日付のキーです。
+var calendarKeyPattern = regexp.MustCompile(`^(?:calendar|today|tomorrow|next_week|\d{4}(?:-\d{2}(?:-\d{2})?)?)$`)
+
+// IsCalendarKey は、key が today・2026-01-15 などの日付のキーかを返します。
+func IsCalendarKey(key string) bool { return calendarKeyPattern.MatchString(key) }
+
 // IsFullID は、id が完全な ID（UUID の形）かを返します。
 func IsFullID(id string) bool { return fullIDPattern.MatchString(id) }
 

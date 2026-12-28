@@ -10,6 +10,9 @@ import (
 
 const nodesPath = "/api/v1/nodes"
 
+// RootTarget は、親の指定で最上位を表す値です。
+const RootTarget = "None"
+
 // Request は1回分の API リクエストの内容です。--dry-run の出力にもそのまま使います。
 type Request struct {
 	Method string     `json:"method"`

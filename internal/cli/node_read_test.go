@@ -179,3 +179,32 @@ func TestTargetList(t *testing.T) {
 		t.Errorf("出力 = %s", e.stdout)
 	}
 }
+
+func TestNodeTree_子の無い日付のノードも表示する(t *testing.T) {
+	const todayID = "00000000-0000-0000-0000-000000000009"
+	e := newTestEnv(t, map[string]string{
+		"GET /api/v1/nodes/today": `{"node":{"id":"` + todayID + `","name":"12月28日"}}`,
+		exportRequest:             `{"nodes":[{"id":"` + todayID + `","name":"12月28日"}]}`,
+	})
+	e.run(t, 0, "node", "tree", "today", "--format", "text")
+	if want := "- 12月28日 (000000000009)\n"; e.stdout.String() != want {
+		t.Errorf("出力 = %q, want %q", e.stdout, want)
+	}
+}
+
+func TestNodeTree_Noneは保存したファイルだけで全体を表示する(t *testing.T) {
+	e := newTestEnv(t, nil)
+	e.app.Stdin = strings.NewReader(exportJSON)
+	e.run(t, 0, "node", "tree", "None", "--file", "-")
+	if nodes, _ := e.decode(t)["nodes"].([]any); len(nodes) != 2 {
+		t.Errorf("出力 = %s", e.stdout)
+	}
+}
+
+func TestNodeTree_ファイルを使うときのAPIは起点の解決だけ(t *testing.T) {
+	const listInbox = "GET /api/v1/nodes?parent_id=inbox"
+	e := newTestEnv(t, map[string]string{listInbox: `{"nodes":[{"id":"` + childID + `","parent_id":"` + fullID + `","name":"企画書"}]}`})
+	e.app.Stdin = strings.NewReader(exportJSON)
+	e.run(t, 0, "node", "tree", "inbox", "--file", "-")
+	e.wantRequests(t, listInbox)
+}

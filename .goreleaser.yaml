@@ -29,6 +29,8 @@ archives:
     files:
       - README.md
       - LICENSE
+      - docs/*
+      - skills/**/*
 
 checksum:
   name_template: "checksums.txt"

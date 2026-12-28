@@ -77,8 +77,8 @@ func (a *App) buildRootCommand() *cobra.Command {
 		return &exitError{code: exitCodeUsageError, err: err}
 	})
 	root.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
-		if flags.timeout <= 0 {
-			return usageErrorf("--timeout には1以上の秒数を指定してください: %d", flags.timeout)
+		if flags.timeout <= 0 || flags.timeout > maxTimeoutSeconds {
+			return usageErrorf("--timeout には1〜%d の秒数を指定してください: %d", maxTimeoutSeconds, flags.timeout)
 		}
 		return nil
 	}

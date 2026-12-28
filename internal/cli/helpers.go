@@ -15,6 +15,9 @@ import (
 // defaultTimeoutSeconds は --timeout の既定値（秒）です。
 const defaultTimeoutSeconds = 30
 
+// maxTimeoutSeconds は --timeout の上限（1時間）です。大きすぎる値が time.Duration であふれるのも防ぎます。
+const maxTimeoutSeconds = 3600
+
 // timeoutContext は --timeout の値でタイムアウト付きのコンテキストを生成します。
 func timeoutContext(parent context.Context, flags *globalFlags) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(parent, time.Duration(flags.timeout)*time.Second)

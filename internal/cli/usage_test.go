@@ -12,6 +12,7 @@ func Test使い方の誤りはAPIを呼ばずに終了コード2(t *testing.T) {
 		"存在しないサブコマンド":         {"node", "unknown"},
 		"不正なフラグ":              {"node", "list", "--unknown"},
 		"タイムアウトが0":            {"node", "list", "--timeout", "0"},
+		"タイムアウトが大きすぎる":        {"node", "list", "--timeout", "9223372037"},
 		"余分な引数":               {"node", "list", "余分"},
 		"空の親":                 {"node", "list", "--parent", ""},
 		"追加で名前が無い":            {"node", "create", "--parent", "inbox"},

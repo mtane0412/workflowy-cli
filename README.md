@@ -70,7 +70,7 @@ workflowy node search "企画 予算"
 workflowy target list
 ```
 
-`node tree`・`node search`・`node export` は全ノードを取得する API を使うため、合わせて**1分に1回**しか実行できません。続けて調べる場合は、一度保存して `--file` で渡します。
+`node tree`・`node search`・`node export` は全ノードを取得する API を使うため、合わせて**1分に1回**しか実行できません。続けて調べる場合は、一度保存して `--file` で渡します（`inbox` などの起点の ID を調べるときだけ、制限の緩い別の API を呼びます）。
 
 ```bash
 export_file=$(mktemp)   # 本人だけが読める一時ファイル
