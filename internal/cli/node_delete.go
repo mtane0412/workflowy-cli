@@ -134,7 +134,11 @@ func (a *App) confirmDelete(plan *deletePlan) (bool, error) {
 	if err := writeJSON(&buf, plan); err != nil {
 		return false, err
 	}
-	_, _ = fmt.Fprintf(a.Stderr, "次のノードを子孫ごと完全に削除します（取り消せません）:\n%sこのノードを削除しますか？ [y/N]: ", buf.String())
+	summary := "次のノードを子孫ごと完全に削除します（取り消せません）"
+	if plan.MirrorOnly {
+		summary = "次のミラーだけを削除します（取り消せません。元のノードと子は残ります）"
+	}
+	_, _ = fmt.Fprintf(a.Stderr, "%s:\n%s削除しますか？ [y/N]: ", summary, buf.String())
 
 	line, err := bufio.NewReader(a.Stdin).ReadString('\n')
 	if errors.Is(err, io.EOF) {

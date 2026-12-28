@@ -78,11 +78,11 @@ func TestOutline_Find(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"6ed4b9ca-256c-bf2e-bd70-d8754237b505", "d8754237b505"} {
-		if n, ok := outline.Find(id); !ok || n.Name != "会議" {
+		if n, err := outline.Find(id); err != nil || n.Name != "会議" {
 			t.Errorf("Find(%q) で見つかりません", id)
 		}
 	}
-	if _, ok := outline.Find("000000000000"); ok {
+	if _, err := outline.Find("000000000000"); err == nil {
 		t.Error("存在しない ID が見つかりました")
 	}
 }
@@ -116,5 +116,17 @@ func TestOutline_Search(t *testing.T) {
 	matches := outline.Search("予算", "id-kikaku")
 	if want := []string{"仕事 & 計画", "企画書"}; len(matches) != 1 || !reflect.DeepEqual(matches[0].Path, want) {
 		t.Errorf("祖先のパスが正しくありません: %+v", matches)
+	}
+}
+
+func TestOutline_Find_短縮IDが複数に一致したらエラーにする(t *testing.T) {
+	outline, err := buildSample(t, `[
+		{"id":"11111111-1111-1111-1111-d8754237b505","name":"会議A"},
+		{"id":"22222222-2222-2222-2222-d8754237b505","name":"会議B"}]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := outline.Find("d8754237b505"); err == nil {
+		t.Error("曖昧な短縮 ID がエラーになりませんでした")
 	}
 }

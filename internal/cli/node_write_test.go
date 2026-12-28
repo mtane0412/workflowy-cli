@@ -145,3 +145,13 @@ func TestNodeDelete_ミラーは元のノードと子が消えないことを示
 		t.Errorf("出力 = %s", e.stdout)
 	}
 }
+
+func TestNodeDelete_ミラーの確認文は子孫が消えると言わない(t *testing.T) {
+	e := newTestEnv(t, map[string]string{
+		"GET /api/v1/nodes/" + childID: `{"node":{"id":"` + childID + `","name":"共有メモ","data":{"mirror":{"origin_id":"` + fullID + `"}}}}`,
+	})
+	e.run(t, 2, "node", "delete", childID)
+	if out := e.stderr.String(); strings.Contains(out, "子孫ごと") || !strings.Contains(out, "元のノードと子は残ります") {
+		t.Errorf("確認文 = %s", out)
+	}
+}

@@ -76,7 +76,10 @@ func (a *App) newNodeTreeCmd(flags *globalFlags) *cobra.Command {
 			}
 			roots := outline.Roots()
 			if rootID != "" {
-				root, _ := outline.Find(rootID)
+				root, err := outline.Find(rootID)
+				if err != nil {
+					return err
+				}
 				roots = []workflowy.Node{root}
 			}
 			tree := buildTree(outline, roots, depth)
@@ -155,9 +158,9 @@ func (a *App) loadOutline(ctx context.Context, file, ref string) (*workflowy.Out
 	if rootID == "" {
 		return outline, "", nil
 	}
-	root, ok := outline.Find(rootID)
-	if !ok {
-		return nil, "", fmt.Errorf("起点のノードが見つかりません: %s", ref)
+	root, err := outline.Find(rootID)
+	if err != nil {
+		return nil, "", fmt.Errorf("起点を特定できません: %w", err)
 	}
 	return outline, root.ID, nil
 }

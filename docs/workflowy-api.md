@@ -44,7 +44,7 @@
 
 ## 仕様上の注意
 
-- **一覧と全件取得は順不同**で返る。`priority` の昇順に並べ替える必要がある（CLI が行う）
+- **一覧と全件取得は順不同**で返る。`priority` の昇順に並べ替える必要がある。CLI では `node list`・`node tree`・`node search` が並べ替え、`node export` は API の応答のまま（順不同）出力する
 - **追加の `name` は Markdown** を解釈する（太字・リンク・`# ` 見出し・`- [ ] ` ToDo・`[YYYY-MM-DD]` 日付など）。改行1つは空白になり、空行（改行2つ）で区切ると2行目以降が子ノードになる
 - **編集の `name` は HTML タグ**（`<b>` `<i>` `<s>` `<code>` `<a href>`）だけが記載されている。Markdown や改行を入れたときの動きは未記載
 - **削除は完全な削除**で、取り消せない（"Permanently deletes a node. This cannot be undone."）

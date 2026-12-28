@@ -69,18 +69,27 @@ func (o *Outline) Roots() []Node { return o.roots }
 func (o *Outline) Children(id string) []Node { return o.children[id] }
 
 // Find は完全な ID、または短縮 ID（完全な ID の末尾12文字）でノードを探します。
-func (o *Outline) Find(id string) (Node, bool) {
+// 見つからない場合と、短縮 ID が複数のノードに一致する場合はエラーを返します。
+func (o *Outline) Find(id string) (Node, error) {
 	if n, ok := o.byID[id]; ok {
-		return n, true
+		return n, nil
 	}
+	var found []Node
 	if shortIDPattern.MatchString(id) {
 		for fullID, n := range o.byID {
 			if strings.HasSuffix(fullID, "-"+id) {
-				return n, true
+				found = append(found, n)
 			}
 		}
 	}
-	return Node{}, false
+	switch len(found) {
+	case 0:
+		return Node{}, fmt.Errorf("ノードが見つかりません: %s", id)
+	case 1:
+		return found[0], nil
+	default:
+		return Node{}, fmt.Errorf("短縮 ID %s は複数のノードに一致します。完全な ID を指定してください", id)
+	}
 }
 
 // Search は、空白で区切った語をすべて名前かメモに含むノードを、画面の並び順で返します。
@@ -109,11 +118,12 @@ func (o *Outline) Search(query, rootID string) []Match {
 }
 
 // walk は nodes とその子孫を、画面の並び順（深さ優先）でたどります。
+// visit に渡す祖先の名前は、たどる間に使い回します。残す場合は visit の側で複製してください。
 func (o *Outline) walk(nodes []Node, path []string, visit func(Node, []string)) {
 	for _, n := range nodes {
 		visit(n, path)
 		if children := o.children[n.ID]; len(children) > 0 {
-			o.walk(children, append(slices.Clone(path), PlainText(n.Name)), visit)
+			o.walk(children, append(path, PlainText(n.Name)), visit)
 		}
 	}
 }
