@@ -1,0 +1,47 @@
+version: 2
+
+project_name: workflowy
+
+builds:
+  - id: workflowy
+    main: ./cmd/workflowy
+    binary: workflowy
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X github.com/mtane0412/workflowy-cli/internal/cli.Version={{.Version}}
+
+archives:
+  - id: workflowy
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  github:
+    owner: mtane0412
+    name: workflowy-cli

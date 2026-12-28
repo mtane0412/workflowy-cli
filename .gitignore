@@ -1,0 +1,5 @@
+/dist/
+/bin/
+*.pdf
+*.log
+.DS_Store
