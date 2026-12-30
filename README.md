@@ -142,6 +142,10 @@ Claude Code から使う場合は、`.claude/settings.json` で削除を `ask` �
 | 3 | 未認証（API キーが無い・無効） |
 | 4 | WorkFlowy API がエラーを返した（回数制限の 429 を含む） |
 
+## claude.ai・Claude Desktop との連携
+
+`mcp/` に、同じ操作を claude.ai（Web・スマホ）と Claude Desktop から使うためのリモート MCP サーバーがあります。自分の Cloudflare アカウントに立てて使います。手順は [mcp/README.md](mcp/README.md) を参照してください。
+
 ## Claude Code との連携
 
 `skills/workflowy/SKILL.md` に、Claude Code がこの CLI を操作するためのガイドがあります。`skills/workflowy` を `~/.claude/skills/` にコピーしてください。
@@ -155,7 +159,7 @@ go test ./...
 golangci-lint run ./...
 ```
 
-テストは WorkFlowy の API をモックで置き換えるため、API キーは要りません。
+テストは WorkFlowy の API をモックで置き換えるため、API キーは要りません。`mcp/` の開発の手順は [mcp/README.md](mcp/README.md#開発) にあります。
 
 ## ライセンス
 
