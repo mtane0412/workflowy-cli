@@ -99,6 +99,16 @@ describe("検索とツリー", () => {
 		expect(sent).toHaveLength(1);
 	});
 
+	it("全件取得の件数と大きさをログに残し、ノートの中身は出さない", async () => {
+		fakeFetch(exportRoute);
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+		await store.search({ query: "牛乳", limit: 10 });
+
+		const storedBytes = new TextEncoder().encode(JSON.stringify(sampleNodes())).length;
+		expect(log.mock.calls).toEqual([[JSON.stringify({ event: "export_fetched", node_count: 4, stored_bytes: storedBytes })]]);
+	});
+
 	it("期限が来たら、保存したノートの中身を消す", async () => {
 		fakeFetch(exportRoute);
 		await store.search({ query: "牛乳", limit: 10 });

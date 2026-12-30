@@ -22,21 +22,42 @@ WorkFlowy を claude.ai（Web・スマホ）と Claude Desktop から操作す�
 Node.js 24 と Cloudflare のアカウントが必要です。
 
 1. `npm ci` を実行します
-2. GitHub の [OAuth App](https://github.com/settings/developers) を作ります。`<URL>` は `https://workflowy-mcp.<サブドメイン>.workers.dev` です
+2. 4つのシークレットに仮の値 `unset` を入れてデプロイします。初回は、必要なシークレットがそろっていないとデプロイできず、Worker ができるまで1つずつ登録することもできないためです。仮の値の間は、だれもログインできません
+
+   ```bash
+   echo '{"WORKFLOWY_API_KEY":"unset","GITHUB_CLIENT_ID":"unset","GITHUB_CLIENT_SECRET":"unset","ALLOWED_GITHUB_USER_ID":"unset"}' > placeholder.json
+   npm run deploy -- --secrets-file placeholder.json
+   rm placeholder.json
+   ```
+
+   最後に表示される `https://workflowy-mcp.<サブドメイン>.workers.dev` が、以下の `<URL>` です。KV と Durable Object も一緒に作られます。直後は、反映が終わるまで（長くて2分ほど） `error code: 1042` が返ることがあります
+3. GitHub の [OAuth App](https://github.com/settings/applications/new) を作り、Client Secret を発行します
    - Homepage URL: `<URL>`
    - Authorization callback URL: `<URL>/callback`
-3. 次の4つをシークレットとして登録します。値をコマンドの引数に書くと、シェルの履歴に残ります
+4. シークレットを1つずつ本物の値に置き換えます。値は実行後に聞かれるので、コマンドの引数やファイルには書きません
+
+   ```bash
+   npx cf workers secrets update WORKFLOWY_API_KEY --worker workflowy-mcp --type secret_text
+   npx cf workers secrets update GITHUB_CLIENT_ID --worker workflowy-mcp --type secret_text
+   npx cf workers secrets update GITHUB_CLIENT_SECRET --worker workflowy-mcp --type secret_text
+   npx cf workers secrets update ALLOWED_GITHUB_USER_ID --worker workflowy-mcp --type secret_text
+   ```
 
    | 名前 | 値 |
    |---|---|
    | `WORKFLOWY_API_KEY` | [WorkFlowy の API キー](https://workflowy.com/api-key)。CLI とは別のキーを発行すると、片方だけを無効にできます |
-   | `GITHUB_CLIENT_ID`・`GITHUB_CLIENT_SECRET` | 手順2で作った OAuth App の値 |
+   | `GITHUB_CLIENT_ID`・`GITHUB_CLIENT_SECRET` | 手順3で作った OAuth App の値 |
    | `ALLOWED_GITHUB_USER_ID` | 使う人の GitHub の数値の ID。`gh api user --jq .id` で分かります |
 
-   - 初回は Worker がまだ無いため、ファイルに書いて `npm run deploy -- --secrets-file <ファイル>` で一緒に登録し、終わったらファイルを消します
-   - 2回目以降は `npx cf workers secrets update <名前> --worker workflowy-mcp` で変更します
-4. claude.ai の[コネクタの画面](https://claude.ai/customize/connectors)で「Add custom connector」を選び、`<URL>/mcp` を登録して接続します
-5. 接続したコネクタの「Tool permissions」で、`delete_node` を「Always ask」（表示されない場合は「Needs approval」）にします。サーバーは、Claude が確認せずに2回続けて呼ぶことまでは止められないためです
+   端末から入力できない環境（Claude Code の `!` など）では、値を標準入力から渡します。macOS なら、伏せ字の入力欄を開いて渡せます
+
+   ```bash
+   osascript -e 'text returned of (display dialog "WORKFLOWY_API_KEY" default answer "" with hidden answer)' | npx cf workers secrets update WORKFLOWY_API_KEY --worker workflowy-mcp --type secret_text
+   ```
+
+   値を変えるときも同じコマンドを使います。2回目以降のデプロイは `npm run deploy` だけで、登録済みの値はそのまま残ります
+5. claude.ai の[コネクタの画面](https://claude.ai/customize/connectors)で「Add custom connector」を選び、`<URL>/mcp` を登録して接続します
+6. 接続したコネクタの「Tool permissions」で、`delete_node` を「Always ask」（表示されない場合は「Needs approval」）にします。サーバーは、Claude が確認せずに2回続けて呼ぶことまでは止められないためです
 
 `ALLOWED_GITHUB_USER_ID` が無いか正しくない場合は、だれもログインできません。値を変えると、発行済みのトークンもすぐ使えなくなります。
 

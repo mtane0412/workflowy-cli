@@ -292,6 +292,8 @@ export class WorkflowyStore extends DurableObject<Env> {
 			}
 			sql.exec("INSERT INTO export_meta (id, fetched_at, expires_at) VALUES (1, ?, ?)", meta.fetched_at, meta.expires_at);
 		});
+		// メモリの上限（128MB）に近づいていないかを、デプロイ先で確かめるための記録。ノートの中身は出さない
+		console.log(JSON.stringify({ event: "export_fetched", node_count: nodes.length, stored_bytes: body.length }));
 		await this.#scheduleCleanup();
 		return { ...meta, nodes };
 	}
