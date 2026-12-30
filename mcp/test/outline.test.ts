@@ -26,6 +26,14 @@ describe("plainText", () => {
 	it("HTML タグを取り除き、実体参照を1回だけ元の文字に戻す", () => {
 		expect(plainText('<a href="https://example.com">A &amp; B</a> &#x3042; &amp;lt;')).toBe("A & B あ &lt;");
 	});
+
+	it("知らない実体参照はそのまま残す", () => {
+		expect(plainText("&constructor; &unknown;")).toBe("&constructor; &unknown;");
+	});
+
+	it("属性の値に > があっても、タグ全体を取り除く", () => {
+		expect(plainText('<a href="https://example.com/?q=>">項目</a>')).toBe("項目");
+	});
 });
 
 describe("Outline", () => {
@@ -68,7 +76,7 @@ describe("Outline", () => {
 
 	it("空白で区切った語をすべて含むノードを、祖先の名前と一緒に返す", () => {
 		const outline = new Outline(sampleNodes());
-		const matches = outline.search("牛乳　買う");
+		const { matches } = outline.search("牛乳　買う");
 		expect(matches.map((m) => [m.node.id, m.path])).toEqual([[GYUNYU_ID, ["買い物"]]]);
 	});
 
@@ -76,12 +84,24 @@ describe("Outline", () => {
 		const outline = new Outline([
 			node({ id: SHIGOTO_ID, name: '<a href="https://example.com/Plan">資料</a>', note: "予算" }),
 		]);
-		expect(outline.search("example.com/plan 予算")).toHaveLength(1);
+		expect(outline.search("example.com/plan 予算").count).toBe(1);
 	});
 
-	it("起点を指定すると、そのノードと子孫だけを探す", () => {
+	it.each([
+		["完全な ID", GYUNYU_ID],
+		["短縮 ID", "bbbbbbbbbbbb"],
+	])("起点を%sで指定すると、そのノードと子孫だけを探して表示する", (_label, rootId) => {
 		const outline = new Outline(sampleNodes());
-		expect(outline.search("買", GYUNYU_ID).map((m) => m.node.id)).toEqual([GYUNYU_ID]);
+		expect(outline.search("買", { rootId }).matches.map((m) => m.node.id)).toEqual([GYUNYU_ID]);
+		expect(outline.renderTree({ rootId, maxChars: 1000 }).text).toBe("- 牛乳を買う (bbbbbbbbbbbb)");
+	});
+
+	it("上限を超えた一致は数えるだけにし、深い入れ子でも全件の祖先をたどらない", () => {
+		const id = (i: number) => `00000000-0000-4000-8000-${i.toString(16).padStart(12, "0")}`;
+		const nodes = Array.from({ length: 20_000 }, (_, i) => node({ id: id(i), name: `段${i}`, parent_id: i === 0 ? null : id(i - 1) }));
+		const { count, matches } = new Outline(nodes).search("段", { limit: 1 });
+		expect(count).toBe(20_000);
+		expect(matches).toHaveLength(1);
 	});
 
 	it("何千段もの深い入れ子でも失敗しない", () => {
@@ -121,6 +141,12 @@ describe("Outline.renderTree", () => {
 		const result = new Outline(sampleNodes()).renderTree({ maxChars: 30 });
 		expect(result.text).toBe("- 買い物 (aaaaaaaaaaaa)");
 		expect(result.omitted).toBe(3);
+	});
+
+	it("文字数の上限ちょうどなら省かない", () => {
+		const outline = new Outline(sampleNodes());
+		const full = outline.renderTree({ maxChars: 1000 }).text;
+		expect(outline.renderTree({ maxChars: full.length })).toEqual({ text: full, omitted: 0 });
 	});
 
 	it("ミラーにはミラー元の ID を示す", () => {

@@ -155,6 +155,7 @@ describe("ログイン", () => {
 		expect(page.status).toBe(200);
 		expect(html).toContain("Claude");
 		expect(html).toContain("<strong>claude.ai</strong>");
+		expect(html).toContain("30日");
 		expect(page.headers.get("X-Frame-Options")).toBe("DENY");
 	});
 

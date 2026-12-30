@@ -35,6 +35,13 @@ describe("WorkflowyClient", () => {
 		await expect(client.listTargets()).rejects.toThrow("status=401");
 	});
 
+	it("長すぎるエラーの説明は切り詰める", async () => {
+		fakeFetch({ [`GET ${API}/targets`]: () => Response.json({ message: "長".repeat(10_000) }, { status: 400 }) });
+		const error: Error = await client.listTargets().then(() => new Error("成功した"), (e) => e);
+		expect(error.message).toContain("status=400");
+		expect(error.message.length).toBeLessThan(600);
+	});
+
 	it("回数制限のエラーには、解除される時刻を含める", async () => {
 		fakeFetch({
 			[`GET ${API}/nodes-export`]: () =>

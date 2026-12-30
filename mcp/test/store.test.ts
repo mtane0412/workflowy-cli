@@ -267,6 +267,35 @@ describe("削除", () => {
 		expect(deleted).toEqual([]);
 	});
 
+	it("削除の直前の確認中に編集が届いても、確認していない内容を消さない", async () => {
+		const events: string[] = [];
+		let name = "買い物";
+		const { promise: updateRequested, resolve: notifyUpdate } = Promise.withResolvers<void>();
+		fakeFetch({
+			[`GET ${API}/nodes/${KAIMONO_ID}`]: () => Response.json({ node: node({ id: KAIMONO_ID, name }) }),
+			[`GET ${API}/nodes`]: async () => {
+				// 編集が割り込めるだけの時間を作る。割り込まれなければ、少し待って先へ進む
+				await Promise.race([updateRequested, new Promise((resolve) => setTimeout(resolve, 50))]);
+				return Response.json({ nodes: [] });
+			},
+			[`POST ${API}/nodes/${KAIMONO_ID}`]: () => {
+				name = "大事な買い物";
+				events.push("編集");
+				notifyUpdate();
+				return Response.json({ status: "ok" });
+			},
+			[`DELETE ${API}/nodes/${KAIMONO_ID}`]: () => {
+				events.push(`削除: ${name}`);
+				return Response.json({ status: "ok" });
+			},
+		});
+		const { confirmation_token } = jsonOf(await store.delete(KAIMONO_ID));
+
+		await Promise.all([store.delete(KAIMONO_ID, confirmation_token), store.update(KAIMONO_ID, { name: "大事な買い物" })]);
+
+		expect(events).not.toContain("削除: 大事な買い物");
+	});
+
 	it("子が20件を超えたら、名前は20件までにして全体の数を示す", async () => {
 		children = Array.from({ length: 25 }, (_, i) =>
 			node({ id: `00000000-0000-4000-8000-0000000000${String(i).padStart(2, "0")}`, name: `子${i}`, priority: i }),

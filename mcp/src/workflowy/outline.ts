@@ -11,8 +11,18 @@ const SHORT_ID_LENGTH = 12;
 /** 検索に一致したノードと、祖先の名前（最上位から順） */
 export type SearchMatch = { path: string[]; node: WorkflowyNode };
 
+export type SearchOptions = {
+	/** 起点の ID か短縮 ID。省略時は全体 */
+	rootId?: string;
+	/** 返す件数の上限。省略時はすべて */
+	limit?: number;
+};
+
+/** count は、上限で省いた分も含む一致の件数 */
+export type SearchResult = { count: number; matches: SearchMatch[] };
+
 export type RenderTreeOptions = {
-	/** 起点の完全な ID。省略時は全体 */
+	/** 起点の ID か短縮 ID。省略時は全体 */
 	rootId?: string;
 	/** 表示する深さ。1なら起点だけ。省略時はすべて */
 	depth?: number;
@@ -90,16 +100,22 @@ export class Outline {
 	}
 
 	/** 空白で区切った語をすべて名前・メモ・リンク先の URL に含むノードを、画面の並び順で返す */
-	search(query: string, rootId?: string): SearchMatch[] {
+	search(query: string, { rootId, limit = Number.POSITIVE_INFINITY }: SearchOptions = {}): SearchResult {
 		const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
 		const matches: SearchMatch[] = [];
+		let count = 0;
 		for (const { node } of this.#walk(this.#startNodes(rootId))) {
 			const text = searchText(node);
-			if (terms.every((term) => text.includes(term))) {
+			if (!terms.every((term) => text.includes(term))) {
+				continue;
+			}
+			count++;
+			// 祖先をたどるのは、返す分だけにする
+			if (matches.length < limit) {
 				matches.push({ path: this.#ancestorNames(node), node });
 			}
 		}
-		return matches;
+		return { count, matches };
 	}
 
 	/** 字下げした箇条書きにする。各行の括弧内は短縮 ID */
@@ -114,7 +130,8 @@ export class Outline {
 			}
 			const hiddenChildren = depth === level + 1 ? this.children(node.id).length : 0;
 			const block = renderNode(node, "  ".repeat(level), hiddenChildren);
-			length += block.length + 1;
+			// 2件目からは、区切りの改行も数える
+			length += block.length + (blocks.length > 0 ? 1 : 0);
 			if (length > maxChars) {
 				omitted++;
 				continue;

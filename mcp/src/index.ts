@@ -5,7 +5,7 @@
  */
 import { OAuthProvider, type OAuthHelpers, type OAuthResourceContext, insufficientScope } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
-import { AUTHORIZE_PATH, GRANTED_SCOPES, MCP_SCOPE, handleLogin, isAllowedUser, loginPropsSchema } from "./github-login.ts";
+import { AUTHORIZE_PATH, GRANTED_SCOPES, MCP_SCOPE, REFRESH_TOKEN_IDLE_DAYS, handleLogin, isAllowedUser, loginPropsSchema } from "./github-login.ts";
 import { WorkflowyStore } from "./store.ts";
 import { createServer } from "./tools.ts";
 
@@ -15,7 +15,7 @@ const MCP_PATH = "/mcp";
 /** 全件取得の回数制限と削除の確認を共有するため、必ず同じ1個を使う */
 const STORE_NAME = "main";
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
-const REFRESH_TOKEN_IDLE_TTL_SECONDS = 30 * 24 * 60 * 60;
+const REFRESH_TOKEN_IDLE_TTL_SECONDS = REFRESH_TOKEN_IDLE_DAYS * 24 * 60 * 60;
 
 type EnvWithOAuth = Env & { OAUTH_PROVIDER: OAuthHelpers };
 

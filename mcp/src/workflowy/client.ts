@@ -132,7 +132,7 @@ function parseResponse<T>(schema: z.ZodType<T>, body: unknown): T {
 function toApiError(response: Response, text: string): WorkflowyApiError {
 	const resetSeconds = Number(response.headers.get("X-RateLimit-Reset"));
 	const reset = response.status === 429 && resetSeconds > 0 ? new Date(resetSeconds * 1000) : undefined;
-	return new WorkflowyApiError(response.status, describeErrorBody(text), reset);
+	return new WorkflowyApiError(response.status, describeErrorBody(text).slice(0, MAX_ERROR_BODY_CHARS), reset);
 }
 
 /** 公式ドキュメントにある {code, message} の形なら読みやすくし、それ以外は本文をそのまま使う */
@@ -142,11 +142,11 @@ function describeErrorBody(text: string): string {
 		body = JSON.parse(text);
 	} catch {
 		// JSON ではないエラーの本文も、原因が分かるようにそのまま示す
-		return text.trim().slice(0, MAX_ERROR_BODY_CHARS);
+		return text.trim();
 	}
 	const parsed = errorBodySchema.safeParse(body);
 	if (!parsed.success) {
-		return text.trim().slice(0, MAX_ERROR_BODY_CHARS);
+		return text.trim();
 	}
 	return parsed.data.code ? `${parsed.data.code}: ${parsed.data.message}` : parsed.data.message;
 }

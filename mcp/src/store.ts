@@ -46,6 +46,8 @@ export class WorkflowyStore extends DurableObject<Env> {
 	readonly #client: WorkflowyClient;
 	/** 進行中の全件取得。同時の要求を1回にまとめる */
 	#pendingExport: Promise<LoadedExport> | undefined;
+	/** 直前の書き込みの完了。書き込みを1つずつ順に行うために使う */
+	#lastWrite: Promise<unknown> = Promise.resolve();
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -90,14 +92,14 @@ export class WorkflowyStore extends DurableObject<Env> {
 			const rootId = await this.#resolveRoot(parent);
 			const exported = await this.#loadExport();
 			const outline = new Outline(exported.nodes);
-			const matches = outline.search(query, rootId);
-			const { items } = takeWithinLimit(matches.slice(0, limit));
+			const { count, matches } = outline.search(query, { limit, ...(rootId === undefined ? {} : { rootId }) });
+			const { items } = takeWithinLimit(matches);
 			return toJson({
 				fetched_at: toIso(exported.fetched_at),
 				next_fetch_at: toIso(exported.expires_at),
 				changed_since_fetch: this.#hasChangedSince(exported.fetched_at),
-				count: matches.length,
-				omitted: matches.length - items.length,
+				count,
+				omitted: count - items.length,
 				matches: items,
 			});
 		});
@@ -124,18 +126,18 @@ export class WorkflowyStore extends DurableObject<Env> {
 	}
 
 	create(params: CreateNodeParams): Promise<StoreResult> {
-		return this.#run(() => this.#write(() => this.#client.createNode(params)));
+		return this.#runExclusive(() => this.#write(() => this.#client.createNode(params)));
 	}
 
 	update(ref: string, params: UpdateNodeParams): Promise<StoreResult> {
-		return this.#run(async () => {
+		return this.#runExclusive(async () => {
 			const id = await this.#resolveFullId(ref);
 			return this.#write(() => this.#client.updateNode(id, params));
 		});
 	}
 
 	setCompleted(ref: string, completed: boolean): Promise<StoreResult> {
-		return this.#run(async () => {
+		return this.#runExclusive(async () => {
 			const id = await this.#resolveFullId(ref);
 			return this.#write(() => this.#client.setCompleted(id, completed));
 		});
@@ -148,9 +150,8 @@ export class WorkflowyStore extends DurableObject<Env> {
 	 * token があれば、対象を取得し直し、確認したときと同じ場合だけ消す。
 	 */
 	delete(ref: string, token?: string): Promise<StoreResult> {
-		return this.#run(async () => {
+		return this.#runExclusive(async () => {
 			const id = requireNodeId(ref);
-			// 並行した呼び出しで二重に使われないよう、通信を待つ前に値を使用済みにする
 			const confirmed = token === undefined ? undefined : this.#consumeConfirmation(token);
 			const plan = await this.#planDelete(id);
 			if (!confirmed) {
@@ -195,6 +196,18 @@ export class WorkflowyStore extends DurableObject<Env> {
 			}
 			return { ok: false, message };
 		}
+	}
+
+	/**
+	 * ほかの書き込みが終わってから実行する
+	 *
+	 * 削除の直前の確認から削除までの間に、このサーバーからの編集が割り込むと、確認していない内容を消してしまうため。
+	 */
+	#runExclusive(operation: () => Promise<string>): Promise<StoreResult> {
+		// #run は失敗しても例外を投げないため、前の失敗で止まることはない
+		const result = this.#lastWrite.then(() => this.#run(operation));
+		this.#lastWrite = result;
+		return result;
 	}
 
 	/** 書き込む。失敗しても届いている可能性があるため、結果によらず書き込みの時刻を記録する */

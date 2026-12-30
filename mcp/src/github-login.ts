@@ -17,6 +17,9 @@ import { z } from "zod";
 export const MCP_SCOPE = "workflowy";
 export const GRANTED_SCOPES = [MCP_SCOPE, "offline_access"];
 
+/** 更新用のトークンが、最後に使ってから切れるまでの日数 */
+export const REFRESH_TOKEN_IDLE_DAYS = 30;
+
 export const AUTHORIZE_PATH = "/authorize";
 const CALLBACK_PATH = "/callback";
 
@@ -202,6 +205,7 @@ button { font: inherit; padding: 0.6rem 1.4rem; margin-right: 0.5rem; }
 ${publisher}
 <p>アクセス権の送り先: <strong>${escapeHtml(details.redirectHost)}</strong></p>
 <p>許可すると、すべての項目の閲覧・追加・編集・完了・削除ができるようになります。続けて GitHub で本人確認をします。</p>
+<p>許可は、接続を使っている間は続き、最後に使ってから${REFRESH_TOKEN_IDLE_DAYS}日で切れます。</p>
 <form method="post">
 <input type="hidden" name="handle" value="${escapeHtml(handle)}">
 <button name="decision" value="approve">許可して GitHub へ進む</button>

@@ -78,14 +78,23 @@ export function parseNodeRef(ref: string): string | null {
 	return NODE_URL_PATTERN.exec(normalized)?.[1] ?? null;
 }
 
-const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
+const NAMED_ENTITIES = new Map([
+	["amp", "&"],
+	["lt", "<"],
+	["gt", ">"],
+	["quot", '"'],
+	["apos", "'"],
+	["nbsp", "\u00a0"],
+]);
+/** HTML タグ。引用符で囲まれた属性の値には > が入ることがある */
+const TAG_PATTERN = /<\/?[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/gi;
 const MAX_CODE_POINT = 0x10ffff;
 
 /** 実体参照（&amp;・&#39; など）を元の文字に戻す。知らないものはそのまま残す */
 export function decodeEntities(text: string): string {
 	return text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (entity, hex?: string, decimal?: string, name?: string) => {
 		if (name !== undefined) {
-			return NAMED_ENTITIES[name.toLowerCase()] ?? entity;
+			return NAMED_ENTITIES.get(name.toLowerCase()) ?? entity;
 		}
 		const codePoint = hex === undefined ? Number.parseInt(decimal ?? "", 10) : Number.parseInt(hex, 16);
 		return codePoint <= MAX_CODE_POINT ? String.fromCodePoint(codePoint) : entity;
@@ -94,5 +103,5 @@ export function decodeEntities(text: string): string {
 
 /** 名前・メモの HTML タグを取り除き、実体参照を元の文字に戻す */
 export function plainText(html: string): string {
-	return decodeEntities(html.replace(/<\/?[a-z][^>]*>/gi, ""));
+	return decodeEntities(html.replace(TAG_PATTERN, ""));
 }
