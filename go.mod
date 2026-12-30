@@ -2,6 +2,9 @@ module github.com/mtane0412/workflowy-cli
 
 go 1.26.0
 
+// TypeScript の MCP サーバー。node_modules に Go のファイルを含むパッケージがあるため、対象から外す
+ignore ./mcp
+
 require github.com/spf13/cobra v1.10.2
 
 require (
